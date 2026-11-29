@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Splice Plan</title>
+<script>
+/* Apply the saved theme before first paint (tokens are cached by app.js). */
+try{const t=JSON.parse(localStorage.getItem('splicePlan.tokens')||'null');if(t){const r=document.documentElement;
+Object.keys(t.vars||{}).forEach(k=>{if(k.indexOf('--')===0)r.style.setProperty(k,t.vars[k])});r.style.colorScheme=t.scheme==='dark'?'dark':'light'}}catch(e){}
+</script>
+<style>
+{{CSS}}
+</style>
+<style id="pageStyle"></style>
+</head>
+<body>
+<div id="app">
+  <header class="appbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 8h7c6 0 6 16 12 16h7M3 24h7c6 0 6-16 12-16h7M3 16h26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <div><strong>Splice Plan</strong><span id="fileChip">No file loaded</span></div>
+    </div>
+    <nav class="actions" aria-label="Main actions">
+      <button id="open" class="btn primary">Open file</button>
+      <button id="save" class="btn ghost need" title="Save the plan as a CSV file (Ctrl+S)">Save</button>
+      <div class="menu">
+        <button id="exportBtn" class="btn ghost" aria-haspopup="true" aria-expanded="false">Export ▾</button>
+        <div id="exportMenu" class="menu-list" hidden>
+          <button id="pngOut" class="need">PNG image</button>
+          <button id="svgOut" class="need">SVG drawing</button>
+          <button id="csvOut" class="need">Save plan (CSV)</button>
+          <hr>
+          <button id="template">Blank CSV template</button>
+          <button id="sample">Load sample data</button>
+        </div>
+      </div>
+      <button id="print" class="btn ghost need">Print<span class="wide"> / PDF</span></button>
+      <button id="modeBtn" class="btn ghost" title="Colour mode">Auto</button>
+      <button id="settingsBtn" class="btn ghost" aria-haspopup="dialog">⚙ <span class="wide">Settings</span></button>
+    </nav>
+    <input id="file" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
+  </header>
+
+  <div class="toolbar" id="toolbar" hidden>
+    <label class="grow"><span class="wide">Title</span> <input id="title" type="text" aria-label="Title"></label>
+    <button id="columnBtn" class="btn" aria-haspopup="menu" aria-expanded="false" title="Add, show, hide or delete information columns. You can also right-click the drawing.">Columns ▾</button>
+    <label><span class="wide">View</span> <select data-pref="view" aria-label="View"><option value="width">Fit width</option><option value="page">Fit whole sheet</option><option value="fixed">Fixed line length</option></select></label>
+    <label><span class="wide">Layout</span> <select data-pref="layout" aria-label="Layout"><option value="all">All on one sheet</option><option value="pair">Sheet per cable pair</option></select></label>
+    <label class="check"><input id="blockOn" type="checkbox"> Title block</label>
+    <label><span class="wide">Pages</span> <select id="pages" aria-label="Page breaks"><option value="off">One page per sheet</option><option value="auto">Break to suit paper</option><option value="24">24 cores per page</option><option value="48">48 cores per page</option><option value="72">72 cores per page</option><option value="96">96 cores per page</option><option value="144">144 cores per page</option></select></label>
+    <button id="undoBtn" class="btn" title="Undo the last change to splices or a deleted column (Ctrl+Z)" hidden>↶ Undo</button>
+    <button id="panelBtn" class="btn" aria-controls="panel" aria-expanded="false">Data &amp; checks <span id="badge" class="badge" hidden></span></button>
+  </div>
+
+  <div class="body">
+    <main id="main">
+      <div id="notice" role="status" hidden></div>
+      <section id="drop">
+        <div class="card">
+          <h1>Drop a splice data spreadsheet here</h1>
+          <p>Reads <code>.xlsx</code>, <code>.xlsm</code>, <code>.csv</code> or <code>.tsv</code> in your browser. Nothing is uploaded.</p>
+          <div class="row">
+            <button class="btn primary" data-click="open">Open file</button>
+            <button class="btn" data-click="sample">Load sample</button>
+            <button class="btn" data-click="template">CSV template</button>
+          </div>
+          <p class="muted">Required columns</p>
+          <p class="chips"><code>Cable A Designation</code><code>Cable A Core No.</code><code>Cable B Designation</code><code>Cable B Core No.</code></p>
+          <p class="muted">Optional: <code>Service ID</code> and any other information columns. One splice per row; ranges such as <code>1-12</code> also work. Open a saved plan (CSV) to carry on where you left off.</p>
+        </div>
+      </section>
+      <div id="sheets"></div>
+    </main>
+    <aside id="panel" aria-label="Data and checks" hidden>
+      <div class="panel-head"><h2>Data &amp; checks</h2><button class="btn" id="panelClose" aria-label="Close panel">✕</button></div>
+      <h3>Checks</h3>
+      <div id="checks"></div>
+      <h3>Column mapping</h3>
+      <div id="mapping"></div>
+      <h3>Cables</h3>
+      <p class="muted">Size, fibres per tube and stacking order.</p>
+      <div id="cables"></div>
+    </aside>
+  </div>
+
+  <footer class="status">
+    <span id="counts">Ready</span>
+    <span id="build" title="Build date and time (local)"></span>
+  </footer>
+</div>
+
+<div id="ctx" role="menu" aria-label="Information columns" hidden></div>
+
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="dlg-head"><h2 id="settingsTitle">Settings</h2><button class="btn" id="settingsClose" aria-label="Close settings">✕</button></div>
+  <div class="dlg-body">
+    <div class="rail" role="tablist" aria-label="Settings categories">
+      <button role="tab" data-tab="general">General</button>
+      <button role="tab" data-tab="diagram">Diagram &amp; print</button>
+      <button role="tab" data-tab="appearance">Appearance</button>
+      <button role="tab" data-tab="access">Accessibility</button>
+      <button role="tab" data-tab="data">Data &amp; storage</button>
+      <button role="tab" data-tab="about">About</button>
+    </div>
+    <div class="content">
+      <section data-panel="general" role="tabpanel">
+        <h3>General</h3><p class="muted">How new files are opened. Changes apply immediately.</p>
+        <label class="check"><input type="checkbox" data-pref="slash"> Show the first <code>_</code> in the file name as <code>/</code> in the title</label>
+        <label class="field">Default fibres per tube <input type="number" data-pref="perTube" min="1" max="48"><small>Applied to cables when a file is opened.</small></label>
+      </section>
+      <section data-panel="diagram" role="tabpanel">
+        <h3>Diagram &amp; print</h3><p class="muted">The sheet itself stays black on white with standard fibre colours.</p>
+        <label class="field">Screen view <select data-pref="view"><option value="width">Fit width</option><option value="page">Fit whole sheet</option><option value="fixed">Fixed line length</option></select><small>Fit width shortens the splice lines so both sides sit on screen. On very narrow screens the sheet is also scaled down.</small></label>
+        <label class="field">Fixed line length (pixels) <input type="number" data-pref="fixedGap" min="120" max="4000" step="50"></label>
+        <label class="field">Sheet layout <select data-pref="layout"><option value="all">All cables on one sheet</option><option value="pair">One sheet per cable pair</option></select></label>
+        <label class="field">Splice lines <select data-pref="lines"><option value="straight">Straight</option><option value="curved">Curved</option></select></label>
+        <label class="field">Splice line colour <select data-pref="lineColour"><option value="none">None (black)</option><option value="left">Left fibre</option><option value="right">Right fibre</option></select><small>For a line between two cores on one side, left means the Cable A end and right the Cable B end. Error lines are always red and dashed.</small></label>
+        <label class="check"><input type="checkbox" data-pref="usedOnly"> Show only tubes that have splices</label>
+        <label class="field">Paper (landscape) <select data-pref="paper"><option>A4</option><option>A3</option><option>A2</option><option>A1</option></select></label>
+        <label class="field">Line length in print and exports <select data-pref="exportGap"><option value="paper">Match the paper shape</option><option value="screen">Same as on screen</option><option value="fixed">Fixed line length</option></select></label>
+      </section>
+      <section data-panel="appearance" role="tabpanel">
+        <h3>Appearance</h3><p class="muted">Picking a theme shows it as previewed; change Mode afterwards to see its other variant. Printed and exported sheets are not affected.</p>
+        <fieldset class="seg"><legend>Mode</legend>
+          <label><input type="radio" name="mode" data-pref="mode" value="light"> Light</label>
+          <label><input type="radio" name="mode" data-pref="mode" value="dark"> Dark</label>
+          <label><input type="radio" name="mode" data-pref="mode" value="system"> System</label>
+        </fieldset>
+        <h4>Themes <span id="themeCount" class="muted"></span></h4>
+        <div class="row">
+          <input type="search" id="themeFilter" placeholder="Filter themes by name" aria-label="Filter themes by name">
+          <select id="themeSort" aria-label="Sort themes"><option value="curated">Curated order</option><option value="name">Name</option></select>
+        </div>
+        <div id="themeCats" class="chips" role="group" aria-label="Theme categories"></div>
+        <div id="themeGrid"></div>
+        <h4>Accent colour</h4>
+        <div id="accents" class="swatches"></div>
+        <div class="row"><label>Custom <input type="color" id="accentCustom"></label><button class="btn" id="accentReset">Use theme accent</button></div>
+        <h4>Interface</h4>
+        <div class="two">
+          <label class="field">Density <select data-pref="density"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></label>
+          <label class="field">Corners <select data-pref="radius"><option value="sharp">Sharp</option><option value="subtle">Subtle</option><option value="rounded">Rounded</option><option value="pill">Pill</option></select></label>
+          <label class="field">Typeface <select data-pref="font"><option value="system">System</option><option value="sans">Sans</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
+          <label class="field">Shadows <select data-pref="shadow"><option value="none">None</option><option value="subtle">Subtle</option><option value="standard">Standard</option><option value="strong">Strong</option></select></label>
+        </div>
+        <h4>Custom theme</h4>
+        <div id="builder">
+          <div class="two">
+            <label class="field">Name <input type="text" id="ctName" maxlength="40"></label>
+            <label class="field">Base mode <select id="ctMode"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          </div>
+          <div id="ctColours" class="colour-grid"></div>
+          <div id="ctPreview" class="mini big"></div>
+          <div id="ctWarn" role="status"></div>
+          <div class="row">
+            <button class="btn" id="ctFrom">Start from current</button>
+            <button class="btn primary" id="ctNew">Save as new</button>
+            <button class="btn" id="ctUpdate">Update / rename</button>
+            <button class="btn" id="ctDup">Duplicate</button>
+            <button class="btn" id="ctRevert">Revert edits</button>
+            <button class="btn danger" id="ctDelete">Delete</button>
+            <button class="btn" id="ctExport">Export JSON</button>
+            <button class="btn" id="ctImport">Import JSON</button>
+            <input type="file" id="ctFile" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <button class="btn" id="resetLook">Reset appearance to default</button>
+      </section>
+      <section data-panel="access" role="tabpanel">
+        <h3>Accessibility</h3><p class="muted">Readability and motion.</p>
+        <label class="field">Text size <select data-pref="textSize"><option value="small">Small</option><option value="default">Default</option><option value="large">Large</option><option value="xl">Extra large</option></select></label>
+        <label class="field">Motion <select data-pref="motion"><option value="system">Follow system</option><option value="reduced">Reduced</option><option value="off">Off</option></select></label>
+        <div class="row"><button class="btn" data-theme-pick="high-contrast-light">High contrast light</button><button class="btn" data-theme-pick="high-contrast-dark">High contrast dark</button></div>
+      </section>
+      <section data-panel="data" role="tabpanel">
+        <h3>Data &amp; storage</h3><p class="muted">Only settings and custom themes are saved in this browser. Splice data is never stored: use Save to keep your plan.</p>
+        <p id="storageUse"></p>
+        <div class="row"><button class="btn" id="prefsExport">Export settings</button><button class="btn" id="prefsImport">Import settings</button><input type="file" id="prefsFile" accept=".json,application/json" hidden></div>
+        <div class="row"><button class="btn danger" id="prefsReset">Reset all settings</button></div>
+      </section>
+      <section data-panel="about" role="tabpanel">
+        <h3>About</h3>
+        <p><strong>Splice Plan</strong> draws fibre splice sheets from spreadsheet data.</p>
+        <p data-build></p>
+        <p class="muted">Runs offline in a current Edge, Chrome or Firefox. No external libraries, fonts or services. Fibre and tube colours follow the 12-colour sequence Blue, Orange, Green, Brown, Slate, White, Red, Black, Yellow, Violet, Rose, Aqua.</p>
+      </section>
+      <p id="setStatus" role="status"></p>
+    </div>
+  </div>
+</dialog>
+
+<div id="printArea"></div>
+{{BUILD}}
+<script>
+{{JS}}
+</script>
+</body>
+</html>

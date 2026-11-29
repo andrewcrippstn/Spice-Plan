@@ -1,0 +1,13 @@
+<script>
+/* BUILD STAMP: on EVERY code change set BUILD_STAMP to the current local time (YYYY-MM-DD HH:MM:SS).
+   If no clock is available set BUILD_STAMP = 'unknown' and increment BUILD_VERSION; with a clock set BUILD_VERSION = null.
+   build.py writes both values into the built file from the system clock (Australia/Hobart). Do not edit them here. */
+const BUILD_STAMP   = 'unknown'; // BUILD_STAMP
+const BUILD_VERSION = 0;         // BUILD_VERSION
+const BUILD_NOTE    = 'AI had no clock access — version bumped.';
+(function(){
+  const text = BUILD_STAMP !== 'unknown' ? 'Build ' + BUILD_STAMP : 'Build unknown · v' + BUILD_VERSION + ' (' + BUILD_NOTE + ')';
+  document.getElementById('build').textContent = text;
+  document.querySelectorAll('[data-build]').forEach(function(el){ el.textContent = text; });
+})();
+</script>
